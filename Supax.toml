@@ -1,0 +1,13 @@
+[package]
+name = "c_macos"
+version = "0.1.2"
+description = "The C library headers of macOS for building C programs on another system"
+license = "APSL-2.0 AND Apache-2.0"
+repository = "https://github.com/supax0/c_macos"
+
+[package.names]
+ar = "سي_ماك"
+
+[dependencies]
+
+[lib]
