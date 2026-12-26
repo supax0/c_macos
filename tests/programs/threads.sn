@@ -1,0 +1,53 @@
+// Four threads that share a counter behind a lock, and a condition the program
+// waits for.
+import std.io.stdio.print;
+import "pthread.h" link "c";
+
+// Room for a lock and for a condition of any system, which the C library fills.
+let lock_room: mutable vector u64 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+let changed_room: mutable vector u64 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+let count: mutable i32 = 0;
+
+def lock(): *mutable pthread_mutex_t {
+    unsafe { let place: *mutable u64 = &mutable lock_room[0]; return place as *mutable pthread_mutex_t; }
+}
+
+def changed(): *mutable pthread_cond_t {
+    unsafe { let place: *mutable u64 = &mutable changed_room[0]; return place as *mutable pthread_cond_t; }
+}
+
+@@c_abi
+def add(argument: *mutable unit): *mutable unit {
+    unsafe {
+        let _locked: i32 = pthread_mutex_lock(lock());
+        count := count + 1;
+        let _told: i32 = pthread_cond_signal(changed());
+        let _unlocked: i32 = pthread_mutex_unlock(lock());
+        return argument;
+    }
+}
+
+def main(): int {
+    let threads: mutable vector pthread_t = [];
+    unsafe {
+        if (pthread_mutex_init(lock(), 0 as *pthread_mutexattr_t) != 0) { return 1; };
+        if (pthread_cond_init(changed(), 0 as *pthread_condattr_t) != 0) { return 2; };
+        let index: mutable uint = 0;
+        while (index < 4) {
+            append(threads, 0 as pthread_t);
+            let thread: *mutable pthread_t = &mutable threads[index];
+            if (pthread_create(thread, 0 as *pthread_attr_t, c_function_address(add), 0 as *mutable unit) != 0) { return 3; };
+            index := index + 1;
+        }
+        let _locked: i32 = pthread_mutex_lock(lock());
+        while (count < 4) { let _waited: i32 = pthread_cond_wait(changed(), lock()); }
+        let _unlocked: i32 = pthread_mutex_unlock(lock());
+        index := 0;
+        while (index < 4) {
+            if (pthread_join(threads[index], 0 as *mutable *mutable unit) != 0) { return 4; };
+            index := index + 1;
+        }
+    }
+    print("four threads");
+    return 0;
+}

@@ -1,0 +1,29 @@
+// A socket bound to an address of this machine.
+import std.io.stdio.print;
+import "sys/socket.h" link "c";
+import "netinet/in.h";
+import "unistd.h";
+
+def main(): int {
+    // Room for any address of the system.
+    let room: mutable vector u64 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    unsafe {
+        let one: i32 = socket(AF_INET as i32, SOCK_STREAM as i32, 0);
+        if (one < 0) { return 1; };
+        let place: *mutable u64 = &mutable room[0];
+        let address: *mutable sockaddr_in = place as *mutable sockaddr_in;
+        (*address).sin_family := AF_INET as sa_family_t;
+        // 127.0.0.1, the first byte first.
+        let machine: *mutable u8 = (place as uint + 4) as *mutable u8;
+        *machine := 127;
+        *((machine as uint + 3) as *mutable u8) := 1;
+        if (bind(one, place as *sockaddr, 16) != 0) { return 2; };
+        let size: mutable socklen_t = 128;
+        if (getsockname(one, place as *mutable sockaddr, &mutable size) != 0) { return 3; };
+        if (size != 16 || (*address).sin_port == 0) { return 4; };
+        if (*machine != 127) { return 5; };
+        if (close(one) != 0) { return 6; };
+    }
+    print("bound");
+    return 0;
+}
